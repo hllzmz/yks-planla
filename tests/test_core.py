@@ -1,6 +1,7 @@
 """Müfredat ve Excel aktarım modülleri için temel testler."""
 
 import io
+from pathlib import Path
 import unittest
 import zipfile
 import openpyxl
@@ -201,6 +202,14 @@ class TestCurriculumAndExporter(unittest.TestCase):
         html_resp = web_app.index()
         self.assertEqual(html_resp.status_code, 200)
         self.assertIn(b"YKS Program Planlay", html_resp.body)
+
+        curr_py_resp = web_app.get_curriculum_py()
+        self.assertTrue(Path(curr_py_resp.path).is_file())
+        exp_py_resp = web_app.get_excel_exporter_py()
+        self.assertTrue(Path(exp_py_resp.path).is_file())
+        mounted_names = {getattr(r, "name", None) for r in web_app.app.routes}
+        self.assertIn("data", mounted_names)
+        self.assertIn("templates", mounted_names)
 
         meta = web_app.get_meta()
         self.assertEqual(meta["years"], [2027, 2028])

@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 import uvicorn
 from fastapi import FastAPI, Query
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -28,6 +28,7 @@ STORE = CurriculumStore()
 
 app = FastAPI(title="YKS Program Planlayıcı")
 app.mount("/data", StaticFiles(directory=BASE_DIR / "data"), name="data")
+app.mount("/templates", StaticFiles(directory=BASE_DIR / "templates"), name="templates")
 
 
 # ------------------------------------------------------------------ #
@@ -86,6 +87,16 @@ def _to_schedule_week(raw_week: dict[str, list[TaskPayload]]) -> dict[str, list[
 def index() -> HTMLResponse:
     html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     return HTMLResponse(content=html)
+
+
+@app.get("/curriculum.py")
+def get_curriculum_py() -> FileResponse:
+    return FileResponse(BASE_DIR / "curriculum.py", media_type="text/x-python")
+
+
+@app.get("/excel_exporter.py")
+def get_excel_exporter_py() -> FileResponse:
+    return FileResponse(BASE_DIR / "excel_exporter.py", media_type="text/x-python")
 
 
 @app.get("/api/meta")

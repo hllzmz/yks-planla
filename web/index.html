@@ -1142,33 +1142,35 @@
             ? `<div class="empty-day">Bu hafta için konu eklenmedi. Sağdan '+ Ekle' veya sürükle-bırak ile eklediğinizde otomatik yerleşir.</div>`
             : `<div class="task-list" data-matrix-list="${escapeHtml(subj)}">${entry.topics.map((topicText, ti) => `
                 <div class="task-row" data-drag-idx="${ti}">
-                  <span class="drag-handle" data-drag-kind="matrix" data-subj="${escapeHtml(subj)}" data-idx="${ti}" title="Sürükleyerek sırayı değiştirin">⠿</span>
+                  <span class="drag-handle" data-drag-kind="matrix" data-subj="${escapeHtml(subj)}" data-idx="${ti}" title="Sürükleyerek sırayı veya haftayı değiştirin">⠿</span>
                   <div class="task-main">
                     <input class="task-topic-input" value="${escapeHtml(topicText)}"
-                      onchange="updateMatrixTopic('${subj}', ${ti}, this.value)" />
+                      data-subj="${escapeHtml(subj)}" data-idx="${ti}"
+                      onchange="updateMatrixTopic(this.dataset.subj, Number(this.dataset.idx), this.value)" />
                   </div>
                   <div class="task-controls">
-                    <button class="btn btn-ghost btn-xs" ${ti === 0 ? "disabled" : ""} onclick="moveMatrixTopic('${subj}', ${ti}, -1)">↑</button>
-                    <button class="btn btn-ghost btn-xs" ${ti === entry.topics.length - 1 ? "disabled" : ""} onclick="moveMatrixTopic('${subj}', ${ti}, 1)">↓</button>
-                    <button class="btn btn-danger-ghost btn-xs" onclick="deleteMatrixTopic('${subj}', ${ti})">✕</button>
+                    <button class="btn btn-ghost btn-xs" ${ti === 0 ? "disabled" : ""} data-subj="${escapeHtml(subj)}" data-idx="${ti}" onclick="moveMatrixTopic(this.dataset.subj, Number(this.dataset.idx), -1)">↑</button>
+                    <button class="btn btn-ghost btn-xs" ${ti === entry.topics.length - 1 ? "disabled" : ""} data-subj="${escapeHtml(subj)}" data-idx="${ti}" onclick="moveMatrixTopic(this.dataset.subj, Number(this.dataset.idx), 1)">↓</button>
+                    <button class="btn btn-danger-ghost btn-xs" data-subj="${escapeHtml(subj)}" data-idx="${ti}" onclick="deleteMatrixTopic(this.dataset.subj, Number(this.dataset.idx))">✕</button>
                   </div>
                 </div>
               `).join("")}</div>`;
 
           return `
             <div class="card day-card ${isActive ? "active" : ""}" data-matrix-subj="${escapeHtml(subj)}" style="border-left-color: ${subj.startsWith("AYT") || subj === "TÜRK DİLİ VE EDEBİYATI" ? "#8b5cf6" : "#2563eb"}">
-              <div class="day-header" onclick="setActiveMatrixSubject('${subj}')">
+              <div class="day-header" data-subj="${escapeHtml(subj)}" onclick="setActiveMatrixSubject(this.dataset.subj)">
                 <div class="day-title">
-                  ${isActive ? "📌 " : ""}${subj}
+                  ${isActive ? "📌 " : ""}${escapeHtml(subj)}
                   <span style="font-size:11px; font-weight:500; color:#64748b">(${otherWeeksCount})</span>
                 </div>
                 <div class="day-meta" onclick="event.stopPropagation()">
                   <span style="font-size:11px; color:#64748b">Hafta Soru:</span>
                   <input type="number" min="0" step="10" class="input q-input"
                     value="${entry.target_questions ?? 0}"
-                    onchange="updateMatrixQuestions('${subj}', this.value)" />
+                    data-subj="${escapeHtml(subj)}"
+                    onchange="updateMatrixQuestions(this.dataset.subj, this.value)" />
                   <span style="font-size:11px; color:#64748b">Top: ${subjMonthQ}</span>
-                  <button class="btn btn-outline btn-xs" onclick="openMatrixCustomModal('${subj}')">+ Özel</button>
+                  <button class="btn btn-outline btn-xs" data-subj="${escapeHtml(subj)}" onclick="openMatrixCustomModal(this.dataset.subj)">+ Özel</button>
                 </div>
               </div>
               ${topicsHtml}
@@ -1199,42 +1201,44 @@
 
         const rowsHtml = tasks.length === 0
           ? `<div class="empty-day">${isActive ? "Henüz konu eklenmedi. Sağdan '+ Ekle' veya sürükle-bırak ile ekleyin." : "Boş gün — sürükleyip bırakabilir veya tıklayıp aktif yapabilirsiniz."}</div>`
-          : `<div class="task-list" data-day-list="${day}">${tasks.map((t, i) => `
+          : `<div class="task-list" data-day-list="${escapeHtml(day)}">${tasks.map((t, i) => `
               <div class="task-row" data-drag-idx="${i}">
-                <span class="drag-handle" data-drag-kind="task" data-day="${day}" data-idx="${i}" title="Sürükleyerek taşıyın veya sıralayın">⠿</span>
+                <span class="drag-handle" data-drag-kind="task" data-day="${escapeHtml(day)}" data-idx="${i}" title="Sürükleyerek taşıyın veya sıralayın">⠿</span>
                 <div class="task-main">
                   <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap">
                     <span class="badge badge-soft">${escapeHtml(t.ders)}</span>
                     ${t.note ? `<span style="font-size:11px; color:#64748b">(${escapeHtml(t.note)})</span>` : ""}
                   </div>
                   <input class="task-topic-input" value="${escapeHtml(t.konu)}"
-                    onchange="updateTask('${day}', ${i}, 'konu', this.value)" />
+                    data-day="${escapeHtml(day)}" data-idx="${i}"
+                    onchange="updateTask(this.dataset.day, Number(this.dataset.idx), 'konu', this.value)" />
                 </div>
                 <div class="task-controls">
-                  <select class="select type-select" onchange="updateTask('${day}', ${i}, 'study_type', this.value)">
-                    ${STUDY_TYPES.map(st => `<option value="${st}" ${t.study_type === st ? "selected" : ""}>${st}</option>`).join("")}
+                  <select class="select type-select" data-day="${escapeHtml(day)}" data-idx="${i}" onchange="updateTask(this.dataset.day, Number(this.dataset.idx), 'study_type', this.value)">
+                    ${STUDY_TYPES.map(st => `<option value="${escapeHtml(st)}" ${t.study_type === st ? "selected" : ""}>${escapeHtml(st)}</option>`).join("")}
                   </select>
                   <input type="number" min="0" step="5" class="input q-input"
                     value="${t.target_questions ?? 0}"
-                    onchange="updateTask('${day}', ${i}, 'target_questions', this.value)" />
-                  <button class="btn btn-ghost btn-xs" title="Yukarı taşı" ${i === 0 ? "disabled" : ""} onclick="moveTask('${day}', ${i}, -1)">↑</button>
-                  <button class="btn btn-ghost btn-xs" title="Aşağı taşı" ${i === tasks.length - 1 ? "disabled" : ""} onclick="moveTask('${day}', ${i}, 1)">↓</button>
-                  <button class="btn btn-ghost btn-xs" title="Başka güne kopyala" onclick="openCopyModal('${day}', ${i})">📋</button>
-                  <button class="btn btn-danger-ghost btn-xs" title="Sil" onclick="deleteTask('${day}', ${i})">✕</button>
+                    data-day="${escapeHtml(day)}" data-idx="${i}"
+                    onchange="updateTask(this.dataset.day, Number(this.dataset.idx), 'target_questions', this.value)" />
+                  <button class="btn btn-ghost btn-xs" title="Yukarı taşı" ${i === 0 ? "disabled" : ""} data-day="${escapeHtml(day)}" data-idx="${i}" onclick="moveTask(this.dataset.day, Number(this.dataset.idx), -1)">↑</button>
+                  <button class="btn btn-ghost btn-xs" title="Aşağı taşı" ${i === tasks.length - 1 ? "disabled" : ""} data-day="${escapeHtml(day)}" data-idx="${i}" onclick="moveTask(this.dataset.day, Number(this.dataset.idx), 1)">↓</button>
+                  <button class="btn btn-ghost btn-xs" title="Başka güne kopyala" data-day="${escapeHtml(day)}" data-idx="${i}" onclick="openCopyModal(this.dataset.day, Number(this.dataset.idx))">📋</button>
+                  <button class="btn btn-danger-ghost btn-xs" title="Sil" data-day="${escapeHtml(day)}" data-idx="${i}" onclick="deleteTask(this.dataset.day, Number(this.dataset.idx))">✕</button>
                 </div>
               </div>
             `).join("")}</div>`;
 
         return `
-          <div class="card day-card day-${day} ${isActive ? "active" : ""}" data-day="${day}">
-            <div class="day-header" onclick="setActiveDay('${day}')">
+          <div class="card day-card day-${escapeHtml(day)} ${isActive ? "active" : ""}" data-day="${escapeHtml(day)}">
+            <div class="day-header" data-day="${escapeHtml(day)}" onclick="setActiveDay(this.dataset.day)">
               <div class="day-title">
-                ${isActive ? "📌 " : ""}${day}
+                ${isActive ? "📌 " : ""}${escapeHtml(day)}
                 ${isActive ? '<span class="badge badge-primary">AKTİF GÜN</span>' : ""}
               </div>
               <div class="day-meta">
                 <span>${tasks.length} görev · ${dayQ} soru</span>
-                <button class="btn btn-outline btn-xs" onclick="event.stopPropagation(); openCustomModal('${day}')">+ Özel</button>
+                <button class="btn btn-outline btn-xs" data-day="${escapeHtml(day)}" onclick="event.stopPropagation(); openCustomModal(this.dataset.day)">+ Özel</button>
               </div>
             </div>
             ${rowsHtml}
@@ -1624,23 +1628,23 @@
           return `
             <details class="unit-details" ${isOpen}>
               <summary>
-                <span>${escapeHtml(uniteName)}</span>
-                <span style="font-size:11px; color:var(--muted)">${unitTopics.length} konu</span>
-              </summary>
-              <div class="unit-subbar">
-                <span style="display:inline-flex; align-items:center; gap:5px">
+                <span style="display:inline-flex; align-items:center; gap:6px; min-width:0; flex:1">
                   <span class="drag-handle"
                     data-drag-kind="unit"
                     data-topics="${encodedTopics}"
                     data-unit="${escapeHtml(uniteName)}"
+                    onclick="event.preventDefault(); event.stopPropagation()"
                     title="Tüm üniteyi sürükleyip istediğiniz güne bırakın">⠿</span>
-                  <span>${unitTopics.length} alt başlık</span>
+                  <span style="overflow:hidden; text-overflow:ellipsis">${escapeHtml(uniteName)}</span>
                 </span>
-                <button class="btn btn-ghost btn-xs" style="color:var(--primary)"
-                  data-topics="${encodedTopics}"
-                  data-unit="${escapeHtml(uniteName)}"
-                  onclick="addUnitTopics(this.dataset.topics, this.dataset.unit)">+ Üniteyi Ekle</button>
-              </div>
+                <span style="display:inline-flex; align-items:center; gap:6px; flex-shrink:0">
+                  <span style="font-size:11px; color:var(--muted); font-weight:500">${unitTopics.length} konu</span>
+                  <button class="btn btn-ghost btn-xs" style="color:var(--primary)"
+                    data-topics="${encodedTopics}"
+                    data-unit="${escapeHtml(uniteName)}"
+                    onclick="event.preventDefault(); event.stopPropagation(); addUnitTopics(this.dataset.topics, this.dataset.unit)">+ Üniteyi Ekle</button>
+                </span>
+              </summary>
               <div>
                 ${unitTopics.map(t => {
                   const meta = [t.sinif, t.session !== "TYT" ? t.puan_turu : "", t.agirlik].filter(Boolean).join(" · ");
@@ -1707,8 +1711,14 @@
       if (e.target.id === "modalBackdrop") closeModal();
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && document.getElementById("modalBackdrop").classList.contains("open")) {
-        closeModal();
+      if (e.key === "Escape") {
+        if (typeof window.cancelActiveDrag === "function" && window.cancelActiveDrag()) {
+          e.preventDefault();
+          return;
+        }
+        if (document.getElementById("modalBackdrop").classList.contains("open")) {
+          closeModal();
+        }
       }
     });
 
@@ -1732,19 +1742,19 @@
     window.openCustomModal = (day) => {
       const def = getQuickDefaults();
       openModal(`
-        <div class="modal-title">${day} — Özel Görev Ekle</div>
+        <div class="modal-title">${escapeHtml(day)} — Özel Görev Ekle</div>
         <div class="field"><label>Ders</label><input id="cDers" class="input" style="width:100%" placeholder="Örn: Genel Deneme / TYT Türkçe" /></div>
         <div class="field"><label>Konu / Görev</label><input id="cKonu" class="input" style="width:100%" placeholder="Örn: TYT Genel Deneme + Analiz" /></div>
         <div style="display:flex; gap:10px">
           <div class="field" style="flex:1"><label>Çalışma Türü</label>
-            <select id="cType" class="select" style="width:100%">${STUDY_TYPES.map(s => `<option ${s === def.study_type ? "selected" : ""}>${s}</option>`).join("")}</select>
+            <select id="cType" class="select" style="width:100%">${STUDY_TYPES.map(s => `<option ${s === def.study_type ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}</select>
           </div>
           <div class="field" style="width:120px"><label>Hedef Soru</label><input id="cQ" type="number" min="0" step="5" class="input" style="width:100%" value="${def.target_questions || 30}" /></div>
         </div>
         <div class="field"><label>Not (İsteğe bağlı)</label><input id="cNote" class="input" style="width:100%" placeholder="Örn: Süre tutarak" /></div>
         <div class="modal-actions">
           <button class="btn btn-ghost" onclick="closeModal()">İptal</button>
-          <button class="btn btn-primary" onclick="saveCustomTask('${day}')">Ekle</button>
+          <button class="btn btn-primary" data-day="${escapeHtml(day)}" onclick="saveCustomTask(this.dataset.day)">Ekle</button>
         </div>
       `);
     };
@@ -1773,12 +1783,12 @@
         <div style="font-size:12px; color:var(--muted); margin-bottom:10px">${escapeHtml(t.ders)} — ${escapeHtml(t.konu)}</div>
         <div class="field"><label>Hedef Gün</label>
           <select id="copyTargetDay" class="select" style="width:100%">
-            ${DAYS.map(d => `<option value="${d}" ${d === sourceDay ? "selected" : ""}>${d}</option>`).join("")}
+            ${DAYS.map(d => `<option value="${escapeHtml(d)}" ${d === sourceDay ? "selected" : ""}>${escapeHtml(d)}</option>`).join("")}
           </select>
         </div>
         <div class="modal-actions">
           <button class="btn btn-ghost" onclick="closeModal()">İptal</button>
-          <button class="btn btn-primary" onclick="confirmCopyTask('${sourceDay}', ${taskIdx})">Kopyala</button>
+          <button class="btn btn-primary" data-day="${escapeHtml(sourceDay)}" data-idx="${taskIdx}" onclick="confirmCopyTask(this.dataset.day, Number(this.dataset.idx))">Kopyala</button>
         </div>
       `);
     };
@@ -2332,6 +2342,17 @@
       return { insertIdx, beforeEl };
     }
 
+    function canMoveMatrixBetweenSubjects(fromSubj, toSubj) {
+      if (fromSubj === toSubj) return true;
+      const tarihPair =
+        (fromSubj === "AYT TARİH 1" && toSubj === "AYT TARİH 2") ||
+        (fromSubj === "AYT TARİH 2" && toSubj === "AYT TARİH 1");
+      const cogPair =
+        (fromSubj === "AYT COĞRAFYA 1" && toSubj === "AYT COĞRAFYA 2") ||
+        (fromSubj === "AYT COĞRAFYA 2" && toSubj === "AYT COĞRAFYA 1");
+      return tarihPair || cogPair;
+    }
+
     function resolveDragTarget(ctx) {
       const hit = document.elementFromPoint(ctx.curX, ctx.curY);
       if (!hit) return null;
@@ -2350,11 +2371,23 @@
             blocked: false,
           };
         }
+        if (ctx.kind === "matrix" && state.template_mode === "monthly" && wi !== currentWeekIdx()) {
+          return {
+            key: `weekTab:matrixMove:${wi}:${ctx.subj}`,
+            type: "weekTab",
+            weekIdx: wi,
+            subj: ctx.subj,
+            el: weekBtn,
+            hint: `→ ${wi + 1}. Hafta · ${ctx.subj}`,
+            blocked: false,
+          };
+        }
         if (ctx.kind === "topic" || ctx.kind === "unit") {
           if (state.template_mode === "monthly") {
+            const prefSubj = state.active_matrix_subject;
             const mappedSubj = ctx.kind === "topic"
-              ? mapTopicToMatrixSubject(ctx.ders, null, ctx.puan)
-              : ctx.topics.map(t => mapTopicToMatrixSubject(t.full_ders, null, t.puan_turu || "")).find(Boolean) || null;
+              ? mapTopicToMatrixSubject(ctx.ders, prefSubj, ctx.puan)
+              : ctx.topics.map(t => mapTopicToMatrixSubject(t.full_ders, prefSubj, t.puan_turu || "")).find(Boolean) || null;
             if (!mappedSubj) {
               return {
                 key: `weekTab:blocked:${wi}`,
@@ -2368,6 +2401,7 @@
               key: `weekTab:matrix:${wi}:${mappedSubj}`,
               type: "weekTab",
               weekIdx: wi,
+              subj: mappedSubj,
               el: weekBtn,
               hint: `→ ${wi + 1}. Hafta · ${mappedSubj}`,
               blocked: false,
@@ -2420,6 +2454,29 @@
               blocked: false,
             };
           }
+          if (cardEl && canMoveMatrixBetweenSubjects(ctx.subj, cardEl.dataset.matrixSubj)) {
+            const dstSubj = cardEl.dataset.matrixSubj;
+            const dstListEl = cardEl.querySelector('.task-list[data-matrix-list]');
+            const onHeader = Boolean(hit.closest(".day-header"));
+            let insertIdx = state.monthly_matrix[currentWeekIdx()][dstSubj]?.topics?.length || 0;
+            let beforeEl = null;
+            if (dstListEl && !onHeader) {
+              ({ insertIdx, beforeEl } = computeRowInsertion(dstListEl, ctx.curY));
+            }
+            return {
+              key: `matrixMoveSubj:${ctx.subj}:${dstSubj}:${insertIdx}`,
+              type: "matrixMoveSubj",
+              fromSubj: ctx.subj,
+              toSubj: dstSubj,
+              insertIdx,
+              cardEl,
+              listEl: dstListEl,
+              beforeEl,
+              showLine: Boolean(dstListEl),
+              hint: `→ ${dstSubj}`,
+              blocked: false,
+            };
+          }
           if (cardEl) {
             return {
               key: `matrixBlocked:${cardEl.dataset.matrixSubj}`,
@@ -2435,10 +2492,11 @@
         if (ctx.kind === "topic" || ctx.kind === "unit") {
           const inDaysArea = hit.closest("#daysContainer");
           if (!inDaysArea) return null;
-          const mappedSubj = ctx.kind === "topic"
-            ? mapTopicToMatrixSubject(ctx.ders, null, ctx.puan)
-            : ctx.topics.map(t => mapTopicToMatrixSubject(t.full_ders, null, t.puan_turu || "")).find(Boolean) || null;
           const hoveredCard = hit.closest(".day-card[data-matrix-subj]");
+          const prefSubj = hoveredCard?.dataset.matrixSubj || state.active_matrix_subject;
+          const mappedSubj = ctx.kind === "topic"
+            ? mapTopicToMatrixSubject(ctx.ders, prefSubj, ctx.puan)
+            : ctx.topics.map(t => mapTopicToMatrixSubject(t.full_ders, prefSubj, t.puan_turu || "")).find(Boolean) || null;
           if (!mappedSubj) {
             return {
               key: `matrixBlocked:unmapped:${hoveredCard ? hoveredCard.dataset.matrixSubj : "area"}`,
@@ -2449,11 +2507,23 @@
             };
           }
           const targetCard = getMatrixCardBySubject(mappedSubj) || hoveredCard;
+          const isHoveringTargetCard = hoveredCard && hoveredCard.dataset.matrixSubj === mappedSubj;
+          const listEl = isHoveringTargetCard ? targetCard?.querySelector('.task-list[data-matrix-list]') : null;
+          const onHeader = Boolean(hit.closest(".day-header"));
+          let insertIdx = -1;
+          let beforeEl = null;
+          if (listEl && !onHeader) {
+            ({ insertIdx, beforeEl } = computeRowInsertion(listEl, ctx.curY));
+          }
           return {
-            key: `matrixAdd:${mappedSubj}`,
+            key: `matrixAdd:${mappedSubj}:${insertIdx}`,
             type: "matrixAdd",
             subj: mappedSubj,
+            insertIdx,
             cardEl: targetCard,
+            listEl,
+            beforeEl,
+            showLine: Boolean(listEl && insertIdx >= 0),
             hint: `→ ${mappedSubj}`,
             blocked: false,
           };
@@ -2585,11 +2655,23 @@
     function startDragSession(ctx) {
       // Düzenlenmekte olan bir satır inputu varsa önce blur ile state'e kaydet
       const activeEl = document.activeElement;
+      const preTaskRef = ctx.kind === "task" ? currentWeek()[ctx.fromDay]?.[ctx.fromIdx] : null;
+      const preMatrixList = ctx.kind === "matrix" ? state.monthly_matrix[currentWeekIdx()]?.[ctx.subj]?.topics : null;
+      const preMatrixLen = preMatrixList ? preMatrixList.length : 0;
+      const preMatrixTopic = preMatrixList ? preMatrixList[ctx.fromIdx] : undefined;
+      const focusedRowEl = (activeEl && activeEl.closest) ? activeEl.closest(".task-row") : null;
+      const focusedRowIdx = focusedRowEl && focusedRowEl.dataset.dragIdx !== undefined ? Number(focusedRowEl.dataset.dragIdx) : -1;
+      const focusedSubj = (activeEl && activeEl.dataset) ? activeEl.dataset.subj : null;
+
       if (activeEl && activeEl.closest && activeEl.closest("#daysContainer") && typeof activeEl.blur === "function") {
         activeEl.blur();
       }
 
       if (ctx.kind === "task") {
+        if (preTaskRef && currentWeek()[ctx.fromDay]?.[ctx.fromIdx] !== preTaskRef) {
+          const newIdx = currentWeek()[ctx.fromDay]?.indexOf(preTaskRef) ?? -1;
+          if (newIdx !== -1) ctx.fromIdx = newIdx;
+        }
         const liveTask = currentWeek()[ctx.fromDay]?.[ctx.fromIdx];
         if (!liveTask) {
           cleanupDrag();
@@ -2601,14 +2683,27 @@
         const card = document.querySelector(`#daysContainer .day-card[data-day="${ctx.fromDay}"]`);
         ctx.sourceRowEl = card?.querySelector(`.task-row[data-drag-idx="${ctx.fromIdx}"]`) || null;
       } else if (ctx.kind === "matrix") {
-        const liveTopic = state.monthly_matrix[currentWeekIdx()]?.[ctx.subj]?.topics?.[ctx.fromIdx];
+        const postList = state.monthly_matrix[currentWeekIdx()]?.[ctx.subj]?.topics || [];
+        if (postList.length < preMatrixLen && focusedSubj === ctx.subj) {
+          if (focusedRowIdx === ctx.fromIdx) {
+            cleanupDrag();
+            return;
+          }
+          if (focusedRowIdx !== -1 && focusedRowIdx < ctx.fromIdx) {
+            ctx.fromIdx -= (preMatrixLen - postList.length);
+          } else if (preMatrixTopic !== undefined) {
+            const foundIdx = postList.indexOf(preMatrixTopic);
+            if (foundIdx !== -1) ctx.fromIdx = foundIdx;
+          }
+        }
+        const liveTopic = postList[ctx.fromIdx];
         if (!liveTopic) {
           cleanupDrag();
           return;
         }
         ctx.badgeText = ctx.subj;
         ctx.titleText = liveTopic;
-        ctx.defaultHint = "Sırayı değiştirmek için bırakın";
+        ctx.defaultHint = "Sırayı veya haftayı değiştirmek için bırakın";
         const card = getMatrixCardBySubject(ctx.subj);
         ctx.sourceRowEl = card?.querySelector(`.task-row[data-drag-idx="${ctx.fromIdx}"]`) || null;
       } else if (ctx.kind === "topic") {
@@ -2642,6 +2737,7 @@
         if (ctx.kind === "task") {
           const moved = moveTaskBetweenDays(currentWeek(), ctx.fromDay, ctx.fromIdx, target.day, target.insertIdx);
           if (!moved) return;
+          state.active_day = target.day;
           renderSchedule();
           if (ctx.fromDay !== target.day) {
             notify(`Görev ${ctx.fromDay} → ${target.day} gününe taşındı`);
@@ -2655,6 +2751,7 @@
             target_questions,
             note: "",
           }]);
+          state.active_day = target.day;
           renderSchedule();
           notify(`'${ctx.konu}' → ${target.day} gününe eklendi`);
         } else if (ctx.kind === "unit") {
@@ -2667,6 +2764,7 @@
             note: "",
           }));
           insertTasksAtDay(currentWeek(), target.day, target.insertIdx, newTasks);
+          state.active_day = target.day;
           renderSchedule();
           notify(`'${ctx.unitName}' (${newTasks.length} konu) → ${target.day}`);
         }
@@ -2683,14 +2781,25 @@
           dstList.push(moved);
           renderSchedule();
           notify(`'${moved.konu}' → ${wi + 1}. Hafta · ${ctx.fromDay} gününe taşındı`);
+        } else if (ctx.kind === "matrix") {
+          const srcEntry = state.monthly_matrix[currentWeekIdx()]?.[ctx.subj];
+          const dstEntry = state.monthly_matrix[wi]?.[ctx.subj];
+          if (!srcEntry || !dstEntry || ctx.fromIdx < 0 || ctx.fromIdx >= srcEntry.topics.length) return;
+          const [movedTopic] = srcEntry.topics.splice(ctx.fromIdx, 1);
+          if (!dstEntry.topics.includes(movedTopic)) {
+            dstEntry.topics.push(movedTopic);
+          }
+          renderSchedule();
+          notify(`'${movedTopic}' → ${wi + 1}. Hafta · ${ctx.subj} satırına taşındı`);
         } else if (ctx.kind === "topic") {
           const { study_type, target_questions } = getQuickDefaults();
           if (state.template_mode === "monthly") {
-            const subj = mapTopicToMatrixSubject(ctx.ders, null, ctx.puan);
+            const subj = target.subj || mapTopicToMatrixSubject(ctx.ders, state.active_matrix_subject, ctx.puan);
             if (!subj) return;
             const entry = state.monthly_matrix[wi][subj];
             if (!entry.topics.includes(ctx.konu)) entry.topics.push(ctx.konu);
             if (target_questions) entry.target_questions = (entry.target_questions || 0) + target_questions;
+            state.active_matrix_subject = subj;
             renderSchedule();
             notify(`'${ctx.konu}' → ${wi + 1}. Hafta · ${subj}`);
           } else {
@@ -2707,10 +2816,11 @@
         } else if (ctx.kind === "unit") {
           const { study_type, target_questions } = getQuickDefaults();
           if (state.template_mode === "monthly") {
+            const prefSubj = target.subj || state.active_matrix_subject;
             let added = 0;
             let lastSubj = "";
             for (const t of ctx.topics) {
-              const subj = mapTopicToMatrixSubject(t.full_ders, null, t.puan_turu || "");
+              const subj = mapTopicToMatrixSubject(t.full_ders, prefSubj, t.puan_turu || "");
               if (!subj) continue;
               const entry = state.monthly_matrix[wi][subj];
               if (!entry.topics.includes(t.konu)) entry.topics.push(t.konu);
@@ -2719,6 +2829,7 @@
               added++;
             }
             if (added > 0) {
+              state.active_matrix_subject = lastSubj;
               renderSchedule();
               notify(`'${ctx.unitName}' (${added} konu) → ${wi + 1}. Hafta · ${lastSubj}`);
             }
@@ -2741,23 +2852,62 @@
       if (target.type === "matrixReorder" && ctx.kind === "matrix") {
         const list = state.monthly_matrix[currentWeekIdx()]?.[ctx.subj]?.topics;
         if (reorderListToIndex(list, ctx.fromIdx, target.insertIdx)) {
+          state.active_matrix_subject = ctx.subj;
           renderSchedule();
         }
         return;
       }
 
+      if (target.type === "matrixMoveSubj" && ctx.kind === "matrix") {
+        const mWeek = state.monthly_matrix[currentWeekIdx()];
+        const srcList = mWeek?.[target.fromSubj]?.topics;
+        const dstList = mWeek?.[target.toSubj]?.topics;
+        if (!srcList || !dstList || ctx.fromIdx < 0 || ctx.fromIdx >= srcList.length) return;
+        const [movedTopic] = srcList.splice(ctx.fromIdx, 1);
+        if (!dstList.includes(movedTopic)) {
+          const clamped = Math.max(0, Math.min(target.insertIdx, dstList.length));
+          dstList.splice(clamped, 0, movedTopic);
+        }
+        state.active_matrix_subject = target.toSubj;
+        renderSchedule();
+        notify(`'${movedTopic}' → ${target.toSubj} satırına taşındı`);
+        return;
+      }
+
       if (target.type === "matrixAdd") {
+        const { target_questions } = getQuickDefaults();
         if (ctx.kind === "topic") {
-          addTopic(ctx.ders, ctx.konu, ctx.puan);
+          const subj = target.subj || mapTopicToMatrixSubject(ctx.ders, state.active_matrix_subject, ctx.puan);
+          if (!subj) return;
+          const entry = state.monthly_matrix[currentWeekIdx()][subj];
+          if (!entry.topics.includes(ctx.konu)) {
+            if (typeof target.insertIdx === "number" && target.insertIdx >= 0 && target.insertIdx <= entry.topics.length) {
+              entry.topics.splice(target.insertIdx, 0, ctx.konu);
+            } else {
+              entry.topics.push(ctx.konu);
+            }
+          }
+          if (target_questions) entry.target_questions = (entry.target_questions || 0) + target_questions;
+          state.active_matrix_subject = subj;
+          renderSchedule();
+          notify(`'${ctx.konu}' → ${subj} (${currentWeekIdx() + 1}. Hafta)`);
         } else if (ctx.kind === "unit") {
-          const { target_questions } = getQuickDefaults();
-          let lastSubj = state.active_matrix_subject;
+          const prefSubj = target.subj || state.active_matrix_subject;
+          let lastSubj = prefSubj;
           let added = 0;
+          let insertCursor = typeof target.insertIdx === "number" && target.insertIdx >= 0 ? target.insertIdx : -1;
           for (const t of ctx.topics) {
-            const subj = mapTopicToMatrixSubject(t.full_ders, state.active_matrix_subject, t.puan_turu || "");
+            const subj = mapTopicToMatrixSubject(t.full_ders, prefSubj, t.puan_turu || "");
             if (!subj) continue;
             const entry = state.monthly_matrix[currentWeekIdx()][subj];
-            if (!entry.topics.includes(t.konu)) entry.topics.push(t.konu);
+            if (!entry.topics.includes(t.konu)) {
+              if (subj === target.subj && insertCursor >= 0 && insertCursor <= entry.topics.length) {
+                entry.topics.splice(insertCursor, 0, t.konu);
+                insertCursor++;
+              } else {
+                entry.topics.push(t.konu);
+              }
+            }
             if (target_questions) entry.target_questions = (entry.target_questions || 0) + target_questions;
             lastSubj = subj;
             added++;
