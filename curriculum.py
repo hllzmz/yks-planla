@@ -149,6 +149,7 @@ class Topic:
     konu: str
     kazanim: str
     agirlik: str = ""
+    bolum: str = ""
 
     @property
     def full_ders_label(self) -> str:
@@ -223,6 +224,7 @@ class CurriculumStore:
                 if (
                     q in tr_lower(t.konu)
                     or q in tr_lower(t.unite)
+                    or q in tr_lower(t.bolum)
                     or q in tr_lower(t.ders)
                     or q in tr_lower(t.kazanim)
                 )

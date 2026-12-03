@@ -456,12 +456,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 5px 10px;
+      gap: 6px;
+      padding: 4px 10px 4px 9px;
       background: #f8fafc;
-      border-top: 1px solid #f1f5f9;
+      border-top: 1px solid #e2e8f0;
       border-bottom: 1px solid #f1f5f9;
+      border-left: 3px solid #93c5fd;
       font-size: 11px;
-      color: var(--muted);
+      color: #475569;
     }
     .topic-row {
       display: flex;
@@ -1551,6 +1553,7 @@
         results = results.filter(t =>
           trLower(t.konu).includes(query) ||
           trLower(t.unite).includes(query) ||
+          trLower(t.bolum || "").includes(query) ||
           trLower(t.ders).includes(query) ||
           trLower(t.kazanim).includes(query)
         );
@@ -1648,6 +1651,81 @@
           const unitTitleHtml = gradeMatch
             ? `<span class="unit-grade-pill">${escapeHtml(gradeMatch[1])}</span><span style="overflow:hidden; text-overflow:ellipsis">${escapeHtml(gradeMatch[2])}</span>`
             : `<span style="overflow:hidden; text-overflow:ellipsis">${escapeHtml(uniteName)}</span>`;
+          const renderTopicRow = (t) => {
+            const meta = [t.sinif, t.session !== "TYT" ? t.puan_turu : "", t.agirlik].filter(Boolean).join(" · ");
+            const encTopic = encodeURIComponent(JSON.stringify(t));
+            return `
+              <div class="topic-row">
+                <span class="drag-handle"
+                  data-drag-kind="topic"
+                  data-ders="${escapeHtml(t.full_ders)}"
+                  data-konu="${escapeHtml(t.konu)}"
+                  data-puan="${escapeHtml(t.puan_turu || "")}"
+                  title="Sürükleyip istediğiniz güne/sıraya bırakın">⠿</span>
+                <div style="min-width:0; flex:1">
+                  <div class="topic-title">${escapeHtml(t.konu)}</div>
+                  ${meta ? `<div class="topic-meta">${escapeHtml(meta)}</div>` : ""}
+                </div>
+                <div style="display:flex; align-items:center; gap:4px; flex-shrink:0">
+                  ${t.kazanim ? `<button class="btn btn-ghost btn-xs" title="Kazanım detayı" data-topic="${encTopic}" onclick="openKazanimModal(this.dataset.topic)">ⓘ</button>` : ""}
+                  <button class="btn btn-primary btn-xs"
+                    data-ders="${escapeHtml(t.full_ders)}"
+                    data-konu="${escapeHtml(t.konu)}"
+                    data-puan="${escapeHtml(t.puan_turu || "")}"
+                    onclick="addTopic(this.dataset.ders, this.dataset.konu, this.dataset.puan)">+ Ekle</button>
+                </div>
+              </div>
+            `;
+          };
+
+          const hasBolum = unitTopics.some(t => Boolean(t.bolum));
+          let unitBodyHtml = "";
+          if (!hasBolum) {
+            unitBodyHtml = unitTopics.map(renderTopicRow).join("");
+          } else {
+            const subGroups = [];
+            for (const t of unitTopics) {
+              const b = t.bolum || "";
+              const last = subGroups[subGroups.length - 1];
+              if (last && last.bolum === b) {
+                last.topics.push(t);
+              } else {
+                subGroups.push({ bolum: b, topics: [t] });
+              }
+            }
+            unitBodyHtml = subGroups.map(({ bolum, topics: subTopics }) => {
+              const rowsHtml = subTopics.map(renderTopicRow).join("");
+              if (!bolum) return rowsHtml;
+              const encSubTopics = encodeURIComponent(JSON.stringify(subTopics));
+              const dragHandleHtml = subTopics.length > 1
+                ? `<span class="drag-handle"
+                    data-drag-kind="unit"
+                    data-topics="${encSubTopics}"
+                    data-unit="${escapeHtml(bolum)}"
+                    title="Bu bölümdeki tüm alt konuları sürükleyip istediğiniz güne bırakın">⠿</span>`
+                : "";
+              const addBtnHtml = subTopics.length > 1
+                ? `<button class="btn btn-ghost btn-xs" style="color:var(--primary); padding:2px 6px"
+                    data-topics="${encSubTopics}"
+                    data-unit="${escapeHtml(bolum)}"
+                    onclick="addUnitTopics(this.dataset.topics, this.dataset.unit)">+ Bölümü Ekle</button>`
+                : "";
+              return `
+                <div class="unit-subbar">
+                  <span style="display:inline-flex; align-items:center; gap:6px; min-width:0; flex:1">
+                    ${dragHandleHtml}
+                    <span style="font-weight:700; overflow:hidden; text-overflow:ellipsis">${escapeHtml(bolum)}</span>
+                  </span>
+                  <span style="display:inline-flex; align-items:center; gap:6px; flex-shrink:0">
+                    <span style="color:var(--muted)">${subTopics.length} alt konu</span>
+                    ${addBtnHtml}
+                  </span>
+                </div>
+                ${rowsHtml}
+              `;
+            }).join("");
+          }
+
           return `
             <details class="unit-details" ${isOpen}>
               <summary>
@@ -1669,32 +1747,7 @@
                 </span>
               </summary>
               <div>
-                ${unitTopics.map(t => {
-                  const meta = [t.sinif, t.session !== "TYT" ? t.puan_turu : "", t.agirlik].filter(Boolean).join(" · ");
-                  const encTopic = encodeURIComponent(JSON.stringify(t));
-                  return `
-                    <div class="topic-row">
-                      <span class="drag-handle"
-                        data-drag-kind="topic"
-                        data-ders="${escapeHtml(t.full_ders)}"
-                        data-konu="${escapeHtml(t.konu)}"
-                        data-puan="${escapeHtml(t.puan_turu || "")}"
-                        title="Sürükleyip istediğiniz güne/sıraya bırakın">⠿</span>
-                      <div style="min-width:0; flex:1">
-                        <div class="topic-title">${escapeHtml(t.konu)}</div>
-                        ${meta ? `<div class="topic-meta">${escapeHtml(meta)}</div>` : ""}
-                      </div>
-                      <div style="display:flex; align-items:center; gap:4px; flex-shrink:0">
-                        ${t.kazanim ? `<button class="btn btn-ghost btn-xs" title="Kazanım detayı" data-topic="${encTopic}" onclick="openKazanimModal(this.dataset.topic)">ⓘ</button>` : ""}
-                        <button class="btn btn-primary btn-xs"
-                          data-ders="${escapeHtml(t.full_ders)}"
-                          data-konu="${escapeHtml(t.konu)}"
-                          data-puan="${escapeHtml(t.puan_turu || "")}"
-                          onclick="addTopic(this.dataset.ders, this.dataset.konu, this.dataset.puan)">+ Ekle</button>
-                      </div>
-                    </div>
-                  `;
-                }).join("")}
+                ${unitBodyHtml}
               </div>
             </details>
           `;
@@ -1747,9 +1800,10 @@
 
     window.openKazanimModal = (encTopic) => {
       const t = JSON.parse(decodeURIComponent(encTopic));
+      const crumb = [t.session, t.ders, t.unite, t.bolum].filter(Boolean).join(" · ");
       openModal(`
         <div class="modal-title">${escapeHtml(t.konu)}</div>
-        <div style="font-size:12px; color:var(--primary); font-weight:600; margin-bottom:10px">${escapeHtml(t.session)} · ${escapeHtml(t.ders)} · ${escapeHtml(t.unite)}</div>
+        <div style="font-size:12px; color:var(--primary); font-weight:600; margin-bottom:10px">${escapeHtml(crumb)}</div>
         <div style="font-size:13.5px; color:#334155; line-height:1.55">${escapeHtml(t.kazanim)}</div>
         <div class="modal-actions">
           <button class="btn btn-ghost" onclick="closeModal()">Kapat</button>

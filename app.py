@@ -154,6 +154,7 @@ def get_curriculum(
                             "sinif": t.sinif,
                             "puan_turu": t.puan_turu,
                             "unite": t.unite,
+                            "bolum": t.bolum,
                             "konu": t.konu,
                             "kazanim": t.kazanim,
                             "agirlik": t.agirlik,

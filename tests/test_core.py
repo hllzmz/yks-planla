@@ -151,9 +151,9 @@ class TestCurriculumAndExporter(unittest.TestCase):
 
     def test_2028_tymm_theme_ordering_and_integrity(self) -> None:
         topics_2028 = self.store.get_topics(2028)
-        self.assertEqual(len(topics_2028), 352)
+        self.assertEqual(len(topics_2028), 860)
 
-        # Her ders içinde üniteler bitişik (tekrar edip yukarı birleşmeyen) sırada olmalı
+        # Her ders içinde üniteler ve ünite içi alt bölümler bitişik sırada olmalı
         by_sd: dict[tuple[str, str], list] = {}
         for t in topics_2028:
             by_sd.setdefault((t.session, t.ders), []).append(t)
@@ -161,6 +161,8 @@ class TestCurriculumAndExporter(unittest.TestCase):
         for (sess, ders), items in by_sd.items():
             seen_units: set[str] = set()
             prev_unit = None
+            seen_bolums: set[str] = set()
+            prev_bolum = None
             for t in items:
                 if t.unite != prev_unit:
                     self.assertNotIn(
@@ -170,15 +172,25 @@ class TestCurriculumAndExporter(unittest.TestCase):
                     )
                     seen_units.add(t.unite)
                     prev_unit = t.unite
+                    seen_bolums = set()
+                    prev_bolum = None
+                if t.bolum != prev_bolum:
+                    self.assertNotIn(
+                        t.bolum,
+                        seen_bolums,
+                        f"Bitişik olmayan alt bölüm: {sess} · {ders} / {t.unite} -> {t.bolum}",
+                    )
+                    seen_bolums.add(t.bolum)
+                    prev_bolum = t.bolum
 
         # Matematik ve Geometri tek "Matematik" altında birleşmiş ve atlamasız olmalı
         self.assertNotIn("Geometri", self.store.get_subjects(2028, session="TYT"))
         self.assertNotIn("Geometri", self.store.get_subjects(2028, session="AYT"))
 
+        tyt_mat = self.store.filter_topics(2028, session="TYT", ders="Matematik")
+        self.assertEqual(len(tyt_mat), 41)
         tyt_mat_units = list(
-            self.store.group_by_subject_and_unit(
-                self.store.filter_topics(2028, session="TYT", ders="Matematik")
-            )["TYT · Matematik"].keys()
+            self.store.group_by_subject_and_unit(tyt_mat)["TYT · Matematik"].keys()
         )
         self.assertEqual(
             tyt_mat_units,
@@ -201,6 +213,7 @@ class TestCurriculumAndExporter(unittest.TestCase):
         )
 
         ayt_mat = self.store.filter_topics(2028, session="AYT", ders="Matematik")
+        self.assertEqual(len(ayt_mat), 36)
         ayt_mat_units = list(
             self.store.group_by_subject_and_unit(ayt_mat)["AYT · Matematik"].keys()
         )
@@ -237,15 +250,38 @@ class TestCurriculumAndExporter(unittest.TestCase):
         self.assertTrue(ayt_cog_units[12].startswith("12. Sınıf · 6. Ünite:"))
         self.assertTrue(ayt_cog_units[13].startswith("12. Sınıf · 7. Ünite:"))
 
-        # Kimya ve Fizik'te aynı adlı farklı sınıf temaları birbirine karışmamalı
-        ayt_kimya_units = list(
-            self.store.group_by_subject_and_unit(
-                self.store.filter_topics(2028, session="AYT", ders="Kimya")
-            )["AYT · Kimya"].keys()
+        # Kimya ve Biyoloji'de anlamlı alt bölümler ('bolum') dolu olmalı ve arama desteklemeli
+        tyt_kimya = self.store.filter_topics(2028, session="TYT", ders="Kimya")
+        self.assertEqual(len(tyt_kimya), 41)
+        self.assertIn("Atomdan Periyodik Tabloya", {t.bolum for t in tyt_kimya})
+        self.assertIn("Gazlar", {t.bolum for t in tyt_kimya})
+        self.assertGreater(
+            len(self.store.filter_topics(2028, session="TYT", ders="Kimya", query="gazlar")),
+            0,
         )
-        self.assertEqual(len(ayt_kimya_units), 6)
-        self.assertEqual(ayt_kimya_units[0], "11. Sınıf · 1. Tema: Etkileşim")
-        self.assertEqual(ayt_kimya_units[3], "12. Sınıf · 1. Tema: Etkileşim")
+        # "İçerik Çerçevesi" yazan derslerde bolum boş olmalı
+        self.assertTrue(all(t.bolum == "" for t in tyt_mat))
+
+        # TDE / TYT Türkçe: Üretim Becerileri hariç, 9-12 dil/anlam ve edebiyat eksiksiz
+        tyt_tr = self.store.filter_topics(2028, session="TYT", ders="Türkçe")
+        ayt_tde = self.store.filter_topics(2028, session="AYT", ders="Türk Dili ve Edebiyatı")
+        self.assertEqual(len(tyt_tr), 20)
+        self.assertEqual(len(ayt_tde), 48)
+        self.assertFalse(any(t.bolum == "Üretim Becerileri" for t in tyt_tr + ayt_tde))
+
+        # YDT İngilizce tamamen v2'deki 9-12 TYMM İngilizce (30 tema, 157 alt konu) olmalı
+        ydt_en = self.store.filter_topics(2028, session="YDT", ders="İngilizce")
+        self.assertEqual(len(ydt_en), 157)
+        ydt_en_units = list(
+            self.store.group_by_subject_and_unit(ydt_en)["YDT · İngilizce"].keys()
+        )
+        self.assertEqual(len(ydt_en_units), 30)
+        self.assertEqual(ydt_en_units[0], "9. Sınıf · Theme 1: School Life (B1.1)")
+        self.assertEqual(ydt_en_units[-1], "12. Sınıf · Theme 6: Life in the Universe & Future (B1.4)")
+        self.assertEqual(
+            {t.bolum for t in ydt_en},
+            {"Tema Alt Başlığı (Sub-theme)", "Dil Bilgisi (Grammar)"},
+        )
 
     def test_monthly_matrix_export_and_mapping(self) -> None:
         self.assertEqual(map_to_matrix_subject("TYT", "Matematik"), "TEMEL MATEMATİK")
