@@ -149,8 +149,108 @@ class TestCurriculumAndExporter(unittest.TestCase):
         self.assertEqual(ws12["D15"].value, "=SUM(D5:D14)")
         self.assertEqual(ws12["M15"].value, "=SUM(M5:M14)")
 
+    def test_2028_tymm_theme_ordering_and_integrity(self) -> None:
+        topics_2028 = self.store.get_topics(2028)
+        self.assertEqual(len(topics_2028), 352)
+
+        # Her ders içinde üniteler bitişik (tekrar edip yukarı birleşmeyen) sırada olmalı
+        by_sd: dict[tuple[str, str], list] = {}
+        for t in topics_2028:
+            by_sd.setdefault((t.session, t.ders), []).append(t)
+
+        for (sess, ders), items in by_sd.items():
+            seen_units: set[str] = set()
+            prev_unit = None
+            for t in items:
+                if t.unite != prev_unit:
+                    self.assertNotIn(
+                        t.unite,
+                        seen_units,
+                        f"Bitişik olmayan/birleşen ünite: {sess} · {ders} -> {t.unite}",
+                    )
+                    seen_units.add(t.unite)
+                    prev_unit = t.unite
+
+        # Matematik ve Geometri tek "Matematik" altında birleşmiş ve atlamasız olmalı
+        self.assertNotIn("Geometri", self.store.get_subjects(2028, session="TYT"))
+        self.assertNotIn("Geometri", self.store.get_subjects(2028, session="AYT"))
+
+        tyt_mat_units = list(
+            self.store.group_by_subject_and_unit(
+                self.store.filter_topics(2028, session="TYT", ders="Matematik")
+            )["TYT · Matematik"].keys()
+        )
+        self.assertEqual(
+            tyt_mat_units,
+            [
+                "9. Sınıf · 1. Tema: Sayılar",
+                "9. Sınıf · 2. Tema: Nicelikler ve Değişimler",
+                "9. Sınıf · 3. Tema: Geometrik Şekiller",
+                "9. Sınıf · 4. Tema: Eşlik ve Benzerlik",
+                "9. Sınıf · 5. Tema: Algoritma ve Bilişim",
+                "9. Sınıf · 6. Tema: İstatistiksel Araştırma Süreci",
+                "9. Sınıf · 7. Tema: Veriden Olasılığa",
+                "10. Sınıf · 1. Tema: Geometrik Şekiller",
+                "10. Sınıf · 2. Tema: İstatistiksel Araştırma Süreci",
+                "10. Sınıf · 3. Tema: Sayılar",
+                "10. Sınıf · 4. Tema: Nicelikler ve Değişimler",
+                "10. Sınıf · 5. Tema: Sayma, Algoritma ve Bilişim",
+                "10. Sınıf · 6. Tema: Analitik İnceleme",
+                "10. Sınıf · 7. Tema: Veriden Olasılığa",
+            ],
+        )
+
+        ayt_mat = self.store.filter_topics(2028, session="AYT", ders="Matematik")
+        ayt_mat_units = list(
+            self.store.group_by_subject_and_unit(ayt_mat)["AYT · Matematik"].keys()
+        )
+        self.assertEqual(
+            ayt_mat_units,
+            [
+                "11. Sınıf · 1. Tema: İstatistiksel Araştırma Süreci",
+                "11. Sınıf · 2. Tema: Geometrik Şekiller",
+                "11. Sınıf · 3. Tema: Nicelikler ve Değişimler (1)",
+                "11. Sınıf · 3. Tema: Nicelikler ve Değişimler (2)",
+                "11. Sınıf · 3. Tema: Nicelikler ve Değişimler (3)",
+                "12. Sınıf · 1. Tema: Nicelikler ve Değişimler (1)",
+                "12. Sınıf · 1. Tema: Nicelikler ve Değişimler (2)",
+                "12. Sınıf · 2. Tema: Geometrik Şekiller",
+                "12. Sınıf · 3. Tema: Geometrik Cisimler",
+                "12. Sınıf · 4. Tema: Değişimin Matematiği (1)",
+                "12. Sınıf · 4. Tema: Değişimin Matematiği (2)",
+                "12. Sınıf · 4. Tema: Değişimin Matematiği (3)",
+                "12. Sınıf · 5. Tema: Hazır Veriler Üzerinde Çalışma",
+            ],
+        )
+        # Resmî 2026 TYMM 12. sınıf programında İntegral yer almaz
+        self.assertFalse(any("integral" in t.konu.lower() for t in ayt_mat))
+
+        # AYT Coğrafya'da 11. ve 12. sınıf 1..7 sırasıyla ve ayrı olmalı
+        ayt_cog_units = list(
+            self.store.group_by_subject_and_unit(
+                self.store.filter_topics(2028, session="AYT", ders="Coğrafya")
+            )["AYT · Coğrafya"].keys()
+        )
+        self.assertEqual(len(ayt_cog_units), 14)
+        self.assertTrue(ayt_cog_units[5].startswith("11. Sınıf · 6. Ünite:"))
+        self.assertTrue(ayt_cog_units[6].startswith("11. Sınıf · 7. Ünite:"))
+        self.assertTrue(ayt_cog_units[12].startswith("12. Sınıf · 6. Ünite:"))
+        self.assertTrue(ayt_cog_units[13].startswith("12. Sınıf · 7. Ünite:"))
+
+        # Kimya ve Fizik'te aynı adlı farklı sınıf temaları birbirine karışmamalı
+        ayt_kimya_units = list(
+            self.store.group_by_subject_and_unit(
+                self.store.filter_topics(2028, session="AYT", ders="Kimya")
+            )["AYT · Kimya"].keys()
+        )
+        self.assertEqual(len(ayt_kimya_units), 6)
+        self.assertEqual(ayt_kimya_units[0], "11. Sınıf · 1. Tema: Etkileşim")
+        self.assertEqual(ayt_kimya_units[3], "12. Sınıf · 1. Tema: Etkileşim")
+
     def test_monthly_matrix_export_and_mapping(self) -> None:
         self.assertEqual(map_to_matrix_subject("TYT", "Matematik"), "TEMEL MATEMATİK")
+        self.assertEqual(map_to_matrix_subject("TYT", "Matematik", "TYT GEOMETRİ"), "TYT GEOMETRİ")
+        self.assertEqual(map_to_matrix_subject("AYT", "Matematik", "AYT GEOMETRİ"), "AYT GEOMETRİ")
         self.assertEqual(map_to_matrix_subject("AYT", "Tarih", "AYT TARİH 2"), "AYT TARİH 2")
         self.assertEqual(map_to_matrix_subject("AYT", "Tarih", None, "SÖZ"), "AYT TARİH 2")
         self.assertEqual(map_to_matrix_subject("AYT", "Tarih", None, "EA / SÖZ"), "AYT TARİH 1")

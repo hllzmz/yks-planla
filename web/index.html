@@ -439,6 +439,19 @@
     }
     details.unit-details summary::-webkit-details-marker { display: none; }
     details.unit-details summary:hover { background: #f8fafc; }
+    .unit-grade-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
     .unit-subbar {
       display: flex;
       align-items: center;
@@ -708,6 +721,9 @@
       const isSozOnly = pt.includes("söz") && !pt.includes("ea");
 
       if (sess === "TYT") {
+        if (ders === "Matematik" && preferredSubject === "TYT GEOMETRİ") {
+          return preferredSubject;
+        }
         const map = {
           "Türkçe": "TÜRKÇE",
           "Matematik": "TEMEL MATEMATİK",
@@ -723,6 +739,9 @@
         return map[ders] || null;
       }
       if (sess === "AYT") {
+        if (ders === "Matematik" && preferredSubject === "AYT GEOMETRİ") {
+          return preferredSubject;
+        }
         if (ders === "Tarih") {
           if (preferredSubject === "AYT TARİH 1" || preferredSubject === "AYT TARİH 2") {
             return preferredSubject;
@@ -1625,6 +1644,10 @@
         const unitsHtml = units.map(([uniteName, unitTopics]) => {
           const encodedTopics = encodeURIComponent(JSON.stringify(unitTopics));
           const isOpen = autoOpen && units.length <= 6 ? "open" : "";
+          const gradeMatch = uniteName.match(/^(\d+\. Sınıf)\s*·\s*(.+)$/);
+          const unitTitleHtml = gradeMatch
+            ? `<span class="unit-grade-pill">${escapeHtml(gradeMatch[1])}</span><span style="overflow:hidden; text-overflow:ellipsis">${escapeHtml(gradeMatch[2])}</span>`
+            : `<span style="overflow:hidden; text-overflow:ellipsis">${escapeHtml(uniteName)}</span>`;
           return `
             <details class="unit-details" ${isOpen}>
               <summary>
@@ -1635,7 +1658,7 @@
                     data-unit="${escapeHtml(uniteName)}"
                     onclick="event.preventDefault(); event.stopPropagation()"
                     title="Tüm üniteyi sürükleyip istediğiniz güne bırakın">⠿</span>
-                  <span style="overflow:hidden; text-overflow:ellipsis">${escapeHtml(uniteName)}</span>
+                  ${unitTitleHtml}
                 </span>
                 <span style="display:inline-flex; align-items:center; gap:6px; flex-shrink:0">
                   <span style="font-size:11px; color:var(--muted); font-weight:500">${unitTopics.length} konu</span>

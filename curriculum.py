@@ -64,6 +64,8 @@ def map_to_matrix_subject(
     is_soz_only = "SÖZ" in pt and "EA" not in pt
 
     if s == "TYT":
+        if d == "Matematik" and preferred_subject == "TYT GEOMETRİ":
+            return preferred_subject
         tyt_map = {
             "Türkçe": "TÜRKÇE",
             "Matematik": "TEMEL MATEMATİK",
@@ -78,6 +80,8 @@ def map_to_matrix_subject(
         }
         return tyt_map.get(d)
     if s == "AYT":
+        if d == "Matematik" and preferred_subject == "AYT GEOMETRİ":
+            return preferred_subject
         if d == "Tarih":
             if preferred_subject in ("AYT TARİH 1", "AYT TARİH 2"):
                 return preferred_subject
