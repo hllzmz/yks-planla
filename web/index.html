@@ -583,7 +583,6 @@
           <input id="weekLabelInput" class="input" style="width:185px" placeholder="Örn: 16 Şubat" />
           <input id="weekDatePicker" type="date" style="position:absolute; opacity:0; width:0; height:0; pointer-events:none" tabindex="-1" />
           <button type="button" class="btn btn-outline btn-xs" id="btnPickWeekDate" title="Takvimden tarih seç (1. haftada diğer haftaları +7 gün doldurur)">📅</button>
-          <button type="button" class="btn btn-outline btn-xs" id="btnFillWeeks" title="1. hafta tarihine göre 2, 3 ve 4. haftaları +7 gün ilerleterek doldurur">↻ +7 Gün</button>
           <label id="shrinkEmptyWrap" style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#475569; font-weight:600; cursor:pointer; margin-left:4px" title="Excel çıktısında gün içindeki kullanılmayan boş satırları otomatik daraltır">
             <input id="shrinkEmptyToggle" type="checkbox" />
             Boş satırları daralt
@@ -1167,8 +1166,6 @@
 
       const btnRoutine = document.getElementById("btnRoutine");
       if (btnRoutine) btnRoutine.style.display = isMonthly ? "none" : "inline-flex";
-      const btnFillWeeks = document.getElementById("btnFillWeeks");
-      if (btnFillWeeks) btnFillWeeks.style.display = state.template_mode === "single" ? "none" : "inline-flex";
       const shrinkWrap = document.getElementById("shrinkEmptyWrap");
       const shrinkToggle = document.getElementById("shrinkEmptyToggle");
       if (shrinkWrap) shrinkWrap.style.display = isMonthly ? "none" : "inline-flex";
@@ -2364,17 +2361,6 @@
         notify(`${idx + 1}. Hafta başlığı: ${formatted}`);
       }
       renderSchedule();
-    });
-    document.getElementById("btnFillWeeks").addEventListener("click", () => {
-      const gen = buildWeekLabelGenerator(state.week_labels[0]);
-      if (!gen) {
-        notify("1. Hafta başlığına tarih girin (örn: 16 Şubat veya 16.02.2026)");
-        document.getElementById("weekLabelInput").focus();
-        return;
-      }
-      syncFollowingWeekLabels(state.week_labels[0], true);
-      renderSchedule();
-      notify(`Haftalar güncellendi (${state.week_labels[0]} → ${state.week_labels[3]})`);
     });
     document.getElementById("shrinkEmptyToggle").addEventListener("change", (e) => {
       state.shrink_empty = Boolean(e.target.checked);

@@ -11,7 +11,7 @@
   - `2028 YKS`: TYT, AYT, YDT (860 alt konu — MEB / TTKB 2026 TYMM Lise 9–12 Müfredat Tablosu v2 bazlı)
 - **Tıkla-Ata & Sürükle-Bırak Planlama:** Sağdaki müfredat ağacından **`+ Ekle`** / **`+ Üniteyi Ekle`** butonlarıyla veya **`⠿` tutamacından sürükle-bırak** yaparak konuları ve tüm üniteleri istediğiniz günün istediğiniz sırasına yerleştirme; gün içi ve günler arası görev taşıma.
 - **Rutin Dağıtıcı & Hızlı Araçlar:** *"20 Paragraf"*, *"20 Problem"*, *"20 Geometri"*, *"TYT / AYT Genel Deneme"*, *"Branş Denemesi"* veya not eklenebilen özel rutinleri tek pencerede peş peşe seçili günlere dağıtma; **`🆕 Yeni Program`** ile sıfırdan yeni öğrenci programı başlatma.
-- **Otomatik Hafta Tarihi (+7 Gün):** Takvim seçiciden (`📅`) veya 1. hafta başlığından tarih girildiğinde 2–4. hafta başlıklarını otomatik +7 gün ilerletme (`↻ +7 Gün`).
+- **Otomatik Hafta Tarihi (+7 Gün):** Takvim seçiciden (`📅`) veya 1. hafta başlığından tarih girildiğinde 2–4. hafta başlıklarını otomatik +7 gün ilerletme.
 - **Otomatik Taslak Kaydı:** Çalışmalarınız tarayıcıda (`localStorage`) otomatik saklanır; sayfa yenilense bile kaybolmaz.
 - **Üç Farklı Excel Export Formatı:**
   - **Tek Haftalık Şablon** (`templates/haftalik_bos.xlsx`)
