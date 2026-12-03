@@ -486,13 +486,56 @@
     }
     .modal-backdrop.open { display: flex; }
     .modal {
-      background: #fff; border-radius: 12px; width: 480px; max-width: 100%;
+      background: #fff; border-radius: 12px; width: 520px; max-width: 100%;
+      max-height: 90vh; overflow-y: auto;
       padding: 18px 20px; box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2);
     }
     .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
     .field { margin-bottom: 10px; }
     .field label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 4px; }
+    .routine-preset.active,
+    .routine-branch-btn.active {
+      background: var(--primary-soft);
+      border-color: #93c5fd;
+      color: var(--primary);
+      font-weight: 700;
+    }
+    .routine-branch-box {
+      display: none;
+      gap: 5px;
+      flex-wrap: wrap;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .routine-branch-box.open { display: flex; }
+    .routine-log {
+      margin-top: 10px;
+      padding: 8px 10px;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .routine-log-title {
+      font-weight: 700;
+      color: #166534;
+      margin-bottom: 5px;
+      font-size: 11.5px;
+    }
+    .routine-log-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 3px 0;
+      border-top: 1px solid #dcfce7;
+      color: #14532d;
+    }
+    .routine-log-item:first-of-type { border-top: none; }
     .toast {
       position: fixed; bottom: 18px; right: 18px; z-index: 80;
       background: #0f172a; color: #fff; padding: 9px 14px; border-radius: 8px;
@@ -1879,15 +1922,71 @@
       notify(`${target} gününe kopyalandı`);
     };
 
+    const ROUTINE_BRANCH_PRESETS = [
+      { label: "TYT Türkçe (40)", ders: "TYT Türkçe", konu: "TYT Türkçe Branş Denemesi", type: "Deneme", q: 40 },
+      { label: "TYT Mat (40)", ders: "TYT Matematik", konu: "TYT Matematik Branş Denemesi", type: "Deneme", q: 40 },
+      { label: "TYT Fen (20)", ders: "TYT Fen", konu: "TYT Fen Branş Denemesi", type: "Deneme", q: 20 },
+      { label: "TYT Sosyal (20)", ders: "TYT Sosyal", konu: "TYT Sosyal Branş Denemesi", type: "Deneme", q: 20 },
+      { label: "AYT Mat (40)", ders: "AYT Matematik", konu: "AYT Matematik Branş Denemesi", type: "Deneme", q: 40 },
+      { label: "AYT Fen (40)", ders: "AYT Fen", konu: "AYT Fen Branş Denemesi", type: "Deneme", q: 40 },
+      { label: "AYT Ed.-Sos.1 (40)", ders: "AYT Edebiyat-Sosyal 1", konu: "AYT Ed.-Sos.1 Branş Denemesi", type: "Deneme", q: 40 },
+      { label: "AYT Sos.2 (40)", ders: "AYT Sosyal 2", konu: "AYT Sosyal-2 Branş Denemesi", type: "Deneme", q: 40 },
+      { label: "YDT (80)", ders: "YDT İngilizce", konu: "YDT Branş Denemesi", type: "Deneme", q: 80 },
+    ];
+    let routineSessionLog = [];
+
+    function renderRoutineSessionLog() {
+      const logEl = document.getElementById("routineSessionLog");
+      const closeBtn = document.getElementById("routineCloseBtn");
+      if (!logEl) return;
+      if (closeBtn) {
+        closeBtn.textContent = routineSessionLog.length ? "Tamam (Kapat)" : "İptal";
+      }
+      if (!routineSessionLog.length) {
+        logEl.innerHTML = "";
+        return;
+      }
+      const itemsHtml = routineSessionLog.map((entry, idx) => {
+        const metaParts = [`${entry.days.length} gün`];
+        if (entry.q > 0) metaParts.push(`${entry.q} soru`);
+        if (entry.note) metaParts.push(entry.note);
+        return `
+          <div class="routine-log-item">
+            <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">
+              <strong>${escapeHtml(entry.konu)}</strong>
+              <span style="color:#15803d"> · ${escapeHtml(metaParts.join(" · "))}</span>
+            </span>
+            <button class="btn btn-ghost btn-xs" style="color:#b91c1c; flex-shrink:0" onclick="undoRoutineBatch(${idx})">↶ Geri Al</button>
+          </div>
+        `;
+      }).join("");
+      logEl.innerHTML = `
+        <div class="routine-log">
+          <div class="routine-log-title">✓ Bu oturumda dağıtılanlar (${routineSessionLog.length})</div>
+          ${itemsHtml}
+        </div>
+      `;
+    }
+
     function openRoutineModal() {
+      if (state.template_mode === "monthly") return;
+      routineSessionLog = [];
+      const branchBtns = ROUTINE_BRANCH_PRESETS.map((p, idx) => `
+        <button class="btn btn-outline btn-xs routine-branch-btn" data-branch-idx="${idx}" onclick="pickBranchRoutine(${idx})">${escapeHtml(p.label)}</button>
+      `).join("");
       openModal(`
         <div class="modal-title">Rutin Dağıtıcı (Çoklu Güne Ekle)</div>
-        <div style="font-size:12px; color:var(--muted); margin-bottom:10px">Paragraf, Problem veya tekrar rutinlerini seçili günlere tek tıkla dağıtın.</div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px">
-          <button class="btn btn-outline btn-xs" onclick="fillRoutine('TYT Türkçe','Paragraf Rutini','Soru Çözümü',20)">20 Paragraf</button>
-          <button class="btn btn-outline btn-xs" onclick="fillRoutine('TYT Matematik','Problem Rutini','Soru Çözümü',20)">20 Problem</button>
-          <button class="btn btn-outline btn-xs" onclick="fillRoutine('TYT Geometri','Geometri Rutini','Soru Çözümü',20)">20 Geometri</button>
-          <button class="btn btn-outline btn-xs" onclick="fillRoutine('Genel Deneme','TYT Genel Deneme + Analiz','Deneme',120)">TYT Deneme</button>
+        <div style="font-size:12px; color:var(--muted); margin-bottom:10px">Paragraf, Problem, Deneme veya özel rutinleri seçili günlere peş peşe dağıtın.</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px">
+          <button class="btn btn-outline btn-xs routine-preset active" data-preset="paragraf" onclick="fillRoutine('TYT Türkçe','Paragraf Rutini','Soru Çözümü',20,'','paragraf')">20 Paragraf</button>
+          <button class="btn btn-outline btn-xs routine-preset" data-preset="problem" onclick="fillRoutine('TYT Matematik','Problem Rutini','Soru Çözümü',20,'','problem')">20 Problem</button>
+          <button class="btn btn-outline btn-xs routine-preset" data-preset="geometri" onclick="fillRoutine('TYT Geometri','Geometri Rutini','Soru Çözümü',20,'','geometri')">20 Geometri</button>
+          <button class="btn btn-outline btn-xs routine-preset" data-preset="tyt-deneme" onclick="fillRoutine('Genel Deneme','TYT Genel Deneme + Analiz','Deneme',120,'','tyt-deneme')">TYT Genel Deneme</button>
+          <button class="btn btn-outline btn-xs routine-preset" data-preset="ayt-deneme" onclick="fillRoutine('Genel Deneme','AYT Genel Deneme + Analiz','Deneme',80,'','ayt-deneme')">AYT Genel Deneme</button>
+          <button class="btn btn-outline btn-xs routine-preset" data-preset="brans" onclick="toggleBranchRoutineBox()">Branş Denemesi ▾</button>
+        </div>
+        <div id="routineBranchBox" class="routine-branch-box">
+          ${branchBtns}
         </div>
         <div class="field"><label>Ders</label><input id="rDers" class="input" style="width:100%" value="TYT Türkçe" /></div>
         <div class="field"><label>Konu / Rutin Açıklaması</label><input id="rKonu" class="input" style="width:100%" value="Paragraf Rutini" /></div>
@@ -1898,45 +1997,128 @@
           <div class="field" style="width:120px"><label>Hedef Soru</label><input id="rQ" type="number" min="0" step="5" class="input" style="width:100%" value="20" /></div>
         </div>
         <div class="field">
+          <label>Not (opsiyonel)</label>
+          <input id="rNote" class="input" style="width:100%" placeholder="Örn: Süre tutarak 25 dk, yanlış analizi yap..." />
+        </div>
+        <div class="field">
           <label>Günler</label>
           <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:12.5px">
             ${DAYS.map(d => `<label style="display:inline-flex; align-items:center; gap:4px; font-weight:500"><input type="checkbox" class="r-day" value="${d}" checked /> ${d}</label>`).join("")}
           </div>
-          <div style="display:flex; gap:6px; margin-top:6px">
-            <button class="btn btn-ghost btn-xs" onclick="setRoutineDays(false)">Hafta İçi</button>
-            <button class="btn btn-ghost btn-xs" onclick="setRoutineDays(true)">Tüm Hafta</button>
+          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px">
+            <button class="btn btn-ghost btn-xs" onclick="setRoutineDays('weekdays')">Hafta İçi</button>
+            <button class="btn btn-ghost btn-xs" onclick="setRoutineDays('weekend')">Hafta Sonu</button>
+            <button class="btn btn-ghost btn-xs" onclick="setRoutineDays('mwf')">Pzt–Çar–Cum</button>
+            <button class="btn btn-ghost btn-xs" onclick="setRoutineDays('tts')">Sal–Per–Cmt</button>
+            <button class="btn btn-ghost btn-xs" onclick="setRoutineDays('all')">Tüm Hafta</button>
           </div>
         </div>
+        <div id="routineSessionLog"></div>
         <div class="modal-actions">
-          <button class="btn btn-ghost" onclick="closeModal()">İptal</button>
-          <button class="btn btn-primary" onclick="applyRoutine()">Seçili Günlere Dağıt</button>
+          <button id="routineCloseBtn" class="btn btn-ghost" onclick="closeModal()">İptal</button>
+          <button class="btn btn-outline" onclick="applyRoutine(true)">+ Dağıt ve Devam Et</button>
+          <button class="btn btn-primary" onclick="applyRoutine(false)">Dağıt ve Kapat</button>
         </div>
       `);
     }
-    window.fillRoutine = (d, k, t, q) => {
+
+    function setActiveRoutinePreset(presetKey) {
+      document.querySelectorAll(".routine-preset").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.preset === presetKey);
+      });
+    }
+
+    window.fillRoutine = (d, k, t, q, note = "", presetKey = "") => {
       document.getElementById("rDers").value = d;
       document.getElementById("rKonu").value = k;
       document.getElementById("rType").value = t;
       document.getElementById("rQ").value = q;
+      const noteEl = document.getElementById("rNote");
+      if (noteEl) noteEl.value = note || "";
+      const branchBox = document.getElementById("routineBranchBox");
+      if (branchBox && presetKey !== "brans") {
+        branchBox.classList.remove("open");
+      }
+      if (presetKey) setActiveRoutinePreset(presetKey);
     };
-    window.setRoutineDays = (all) => {
-      document.querySelectorAll(".r-day").forEach(cb => {
-        cb.checked = all || (cb.value !== "CUMARTESİ" && cb.value !== "PAZAR");
+
+    window.toggleBranchRoutineBox = () => {
+      const box = document.getElementById("routineBranchBox");
+      if (!box) return;
+      const willOpen = !box.classList.contains("open");
+      box.classList.toggle("open", willOpen);
+      setActiveRoutinePreset("brans");
+      if (willOpen) {
+        const activeBranch = box.querySelector(".routine-branch-btn.active");
+        const idx = activeBranch ? Number(activeBranch.dataset.branchIdx) : 0;
+        window.pickBranchRoutine(idx);
+      }
+    };
+
+    window.pickBranchRoutine = (idx) => {
+      const p = ROUTINE_BRANCH_PRESETS[idx];
+      if (!p) return;
+      window.fillRoutine(p.ders, p.konu, p.type, p.q, "", "brans");
+      document.querySelectorAll(".routine-branch-btn").forEach(btn => {
+        btn.classList.toggle("active", Number(btn.dataset.branchIdx) === idx);
       });
     };
-    window.applyRoutine = () => {
+
+    window.setRoutineDays = (mode) => {
+      const patterns = {
+        all: new Set(DAYS),
+        weekdays: new Set(["PAZARTESİ", "SALI", "ÇARŞAMBA", "PERŞEMBE", "CUMA"]),
+        weekend: new Set(["CUMARTESİ", "PAZAR"]),
+        mwf: new Set(["PAZARTESİ", "ÇARŞAMBA", "CUMA"]),
+        tts: new Set(["SALI", "PERŞEMBE", "CUMARTESİ"]),
+      };
+      const target = typeof mode === "boolean"
+        ? (mode ? patterns.all : patterns.weekdays)
+        : (patterns[mode] || patterns.all);
+      document.querySelectorAll(".r-day").forEach(cb => {
+        cb.checked = target.has(cb.value);
+      });
+    };
+
+    window.applyRoutine = (keepOpen = false) => {
       const ders = document.getElementById("rDers").value.trim();
       const konu = document.getElementById("rKonu").value.trim();
       const st = document.getElementById("rType").value;
       const q = parseInt(document.getElementById("rQ").value || "0", 10);
+      const note = (document.getElementById("rNote")?.value || "").trim();
       const selected = Array.from(document.querySelectorAll(".r-day:checked")).map(c => c.value);
       if (!ders || !konu || !selected.length) return alert("Ders, konu ve en az 1 gün seçmelisiniz.");
+
+      const weekObj = currentWeek();
+      const addedRefs = [];
       for (const d of selected) {
-        currentWeek()[d].push({ ders, konu, study_type: st, target_questions: q > 0 ? q : null, note: "" });
+        const taskObj = { ders, konu, study_type: st, target_questions: q > 0 ? q : null, note };
+        weekObj[d].push(taskObj);
+        addedRefs.push({ day: d, taskObj });
       }
-      closeModal();
+      routineSessionLog.push({ ders, konu, q: q > 0 ? q : 0, note, days: selected, weekObj, addedRefs });
       renderSchedule();
       notify(`'${konu}' ${selected.length} güne eklendi`);
+      if (keepOpen) {
+        renderRoutineSessionLog();
+      } else {
+        closeModal();
+      }
+    };
+
+    window.undoRoutineBatch = (idx) => {
+      const entry = routineSessionLog[idx];
+      if (!entry) return;
+      for (const { day, taskObj } of entry.addedRefs) {
+        const list = entry.weekObj[day];
+        if (!Array.isArray(list)) continue;
+        const pos = list.indexOf(taskObj);
+        if (pos !== -1) list.splice(pos, 1);
+      }
+      routineSessionLog.splice(idx, 1);
+      renderSchedule();
+      renderRoutineSessionLog();
+      notify(`'${entry.konu}' dağıtımı geri alındı`);
     };
 
     // ------------------------------------------------------------------ //
